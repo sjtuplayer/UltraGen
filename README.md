@@ -19,7 +19,7 @@
 
 - **🎯 First Native 4K Model**: Achieve native high-quality 4K video generation, eliminating "pseudo-high-resolution" limitations
 - **⚡ Efficient Architecture**: Hierarchical dual-branch attention with 4.78× speedup for 4K and 2.69× speedup for 1080P
-- **🏆 Superior Quality**: State-of-the-art performance across all metrics (HD-FVD, HD-MSE, HD-LPIPS, CLIP scores)
+- **🏆 Superior Quality**: UltraGen achieves the lowest HD-FVD and the highest HD-MSE and HD-LPIPS at both resolutions in Table 1.
 - **💡 Novel Design**: Global-local attention decomposition solving O((T·H·W)²) complexity bottleneck
 
 For more details, visit our [project page](https://sjtuplayer.github.io/projects/UltraGen/) or read the [paper](https://arxiv.org/abs/2510.18775).
@@ -156,21 +156,14 @@ UltraGen features a **hierarchical dual-branch attention** architecture:
 
 ### Performance
 
-Compared to baseline Wan2.1:
+The table reports native video generation without super-resolution (SR). The HD metrics are from [Table 1](https://arxiv.org/pdf/2510.18775v1#page=7) of the paper. Speedups are relative to Wan at the same resolution, as reported in [Table 2](https://arxiv.org/pdf/2510.18775v1#page=8).
 
 | Method | Resolution | Speedup | HD-FVD ↓ | HD-MSE ↑ | HD-LPIPS ↑ |
 |--------|------------|---------|----------|----------|------------|
-| Wan2.1 | 1080P | 1.00× | 245.37 | 375.82 | 0.5201 |
+| Wan2.1 | 1080P | 1.00× | 821.54 | 42.93 | 0.4290 |
 | **UltraGen** | **1080P** | **2.69×** | **214.12** | **390.19** | **0.5455** |
-| Wan2.1 | 4K | 1.00× | 486.29 | 362.45 | 0.6102 |
+| Wan2.1 | 4K | 1.00× | 1272.08 | 29.45 | 0.4270 |
 | **UltraGen** | **4K** | **4.78×** | **424.61** | **386.01** | **0.6450** |
-
-**Key Improvements**:
-- 🚀 **2.69× faster** at 1080P, **4.78× faster** at 4K
-- 📊 Better quality across all metrics (lower FVD, higher MSE and LPIPS)
-- ⚡ Efficient hierarchical attention without sacrificing quality
-
-For more technical details, see our [paper](https://arxiv.org/abs/2510.18775).
 
 ---
 
@@ -188,6 +181,8 @@ For even faster 4K generation (10x+ acceleration), check out **[T3-Video](https:
 ---
 
 ## Training
+
+> The released `tools/training/train.py` is a configuration example. It prints the training steps but does not train a model or save trained checkpoints. See [Appendix C](https://arxiv.org/pdf/2510.18775v1#page=11) for the training setup used in the paper.
 
 ### Prepare Dataset
 
@@ -210,7 +205,7 @@ dataset/
 └── captions.json  # {"video001.mp4": "description", ...}
 ```
 
-### Single-GPU Training
+### Single-GPU Configuration Example
 
 ```bash
 python tools/training/train.py \
@@ -224,7 +219,7 @@ python tools/training/train.py \
   --use_gradient_checkpointing
 ```
 
-### Multi-GPU Training (Single Machine)
+### Multi-GPU Configuration Example (Single Machine)
 
 ```bash
 # 8 GPUs on one machine
@@ -238,9 +233,9 @@ torchrun --nproc_per_node=8 tools/training/train.py \
   --use_gradient_checkpointing
 ```
 
-### Multi-Machine Distributed Training
+### Multi-Machine Configuration Example
 
-For large-scale training across multiple machines, use `scripts/training/run.sh`:
+`scripts/training/run.sh` reads the node addresses from `hosts.txt` and uses `torchrun` to launch the same `tools/training/train.py` example on each machine.
 
 ```bash
 # 1. Create a hosts file listing all machine IPs (one per line)
@@ -251,22 +246,19 @@ cat > hosts.txt << EOF
 192.168.1.13
 EOF
 
-# 2. Configure the training script
-# Edit scripts/training/run.sh to set:
-#   - N_NODES: number of machines
+# 2. Edit scripts/training/run.sh to match your cluster
+#   - N_NODES: number of machines (4 for the hosts file above)
+#   - GPUS_PER_NODE: number of GPUs per machine
 #   - DATASET_PATH: path to UltraVideo or your dataset
 #   - DIT_PATH: base model checkpoint path
-#   - OUTPUT_PATH: where to save trained models
-#   - Training hyperparameters (learning rate, resolution, etc.)
+#   - OUTPUT_PATH: directory created by the example
+#   - LEARNING_RATE, HEIGHT, WIDTH and NUM_FRAMES: example parameters
 
-# 3. Launch distributed training on each node
+# 3. Run the configuration example on each node
 bash scripts/training/run.sh
 ```
 
-**Training Configuration**:
-- Automatic node rank detection and master node setup
-- Supports both 1080P and 4K training (adjust resolution parameters)
-- Compatible with pssh for parallel node deployment
+The first IP address in `hosts.txt` is the master address. Each node's position in the file determines its rank, starting at 0. The script includes example settings for 1080P and 4K and an optional `pssh` command for launching across nodes.
 
 ---
 
@@ -280,7 +272,7 @@ UltraGen/
 │   ├── inference/
 │   │   └── generate.py        # Main inference script
 │   └── training/
-│       ├── train.py           # Training script
+│       └── train.py           # Configuration example that prints training steps
 ├── diffsynth/                 # Core library
 ├── checkpoints/               # Model checkpoints
 ├── outputs/                   # Generated videos
